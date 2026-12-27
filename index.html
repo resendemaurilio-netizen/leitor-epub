@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3eadb">
+  <meta name="description" content="Leitor EPUB com um parágrafo por tela.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <title>Leitor de EPUB</title>
+</head>
+<body>
+  <header class="topbar">
+    <button id="libraryBtn" class="icon-btn" aria-label="Biblioteca" title="Biblioteca">☰</button>
+    <div class="book-heading">
+      <div id="bookTitle">Leitor EPUB</div>
+      <small id="chapterTitle">Importe um livro para começar</small>
+    </div>
+    <button id="settingsBtn" class="icon-btn" aria-label="Configurações" title="Configurações">Aa</button>
+  </header>
+
+  <main id="reader" class="reader">
+    <section id="emptyState" class="empty-state">
+      <div class="book-mark">▤</div>
+      <h1>Sua leitura, um parágrafo por vez.</h1>
+      <p>Abra um arquivo EPUB para transformar cada parágrafo em uma página.</p>
+      <button id="openFileBtn" class="primary-btn">Abrir arquivo EPUB</button>
+      <p class="hint">O livro é processado no seu dispositivo.</p>
+    </section>
+    <article id="paragraph" class="paragraph" hidden></article>
+  </main>
+
+  <footer class="controls">
+    <button id="prevBtn" class="nav-btn" disabled>‹ <span>Anterior</span></button>
+    <div class="progress-wrap">
+      <div id="progressText">0 / 0</div>
+      <div class="progress-track"><div id="progressBar"></div></div>
+    </div>
+    <button id="nextBtn" class="nav-btn" disabled><span>Próximo</span> ›</button>
+  </footer>
+
+  <input id="fileInput" type="file" accept=".epub,application/epub+zip" hidden>
+
+  <div id="libraryPanel" class="panel" hidden>
+    <div class="panel-head"><h2>Biblioteca</h2><button class="close-btn" data-close="libraryPanel">✕</button></div>
+    <p class="panel-note">Os livros importados ficam disponíveis nesta sessão. Reabra o EPUB para continuar lendo depois de fechar o navegador.</p>
+    <button id="panelOpenBtn" class="primary-btn full">Importar EPUB</button>
+    <div id="recentBook" class="recent-book">Nenhum livro aberto.</div>
+  </div>
+
+  <div id="settingsPanel" class="panel" hidden>
+    <div class="panel-head"><h2>Aparência</h2><button class="close-btn" data-close="settingsPanel">✕</button></div>
+    <label for="fontSize">Tamanho da fonte <output id="fontSizeValue">22 px</output></label>
+    <input id="fontSize" type="range" min="17" max="34" value="22">
+    <label for="lineHeight">Espaçamento entre linhas <output id="lineHeightValue">1,65</output></label>
+    <input id="lineHeight" type="range" min="13" max="22" value="165">
+    <label for="fontFamily">Tipografia</label>
+    <select id="fontFamily">
+      <option value="Georgia, serif">Serifada (Georgia)</option>
+      <option value="Arial, sans-serif">Sem serifa (Arial)</option>
+      <option value="Literata, Georgia, serif">Literata (se disponível)</option>
+    </select>
+    <p class="panel-note">Tema creme ativo nesta primeira versão.</p>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

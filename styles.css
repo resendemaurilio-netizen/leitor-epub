@@ -1,0 +1,53 @@
+* { box-sizing: border-box; }
+:root {
+  color-scheme: light;
+  --paper: #f3eadb;
+  --ink: #29251f;
+  --muted: #81796d;
+  --line: #ded2bf;
+  --accent: #80613d;
+  --font-size: 22px;
+  --line-height: 1.65;
+  --reader-font: Georgia, serif;
+}
+html, body { margin: 0; min-height: 100%; background: var(--paper); color: var(--ink); }
+body { min-height: 100dvh; display: flex; flex-direction: column; font-family: system-ui, sans-serif; }
+button, select, input { font: inherit; }
+button { cursor: pointer; }
+.topbar {
+  min-height: 66px; padding: 8px 16px; display: flex; align-items: center; gap: 12px;
+  border-bottom: 1px solid var(--line); padding-top: max(8px, env(safe-area-inset-top));
+}
+.icon-btn { border: 0; background: transparent; color: var(--ink); min-width: 42px; min-height: 42px; font-size: 21px; border-radius: 12px; }
+.icon-btn:active, .nav-btn:active { background: #e7dbc8; }
+.book-heading { min-width: 0; flex: 1; text-align: center; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.book-heading small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; }
+.reader { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; padding: 26px 25px; display: flex; align-items: center; justify-content: center; }
+.paragraph { width: 100%; max-height: 100%; overflow-y: auto; font-family: var(--reader-font); font-size: var(--font-size); line-height: var(--line-height); white-space: pre-wrap; overflow-wrap: anywhere; }
+.paragraph p { margin: 0; }
+.empty-state { text-align: center; max-width: 380px; }
+.book-mark { font-size: 54px; color: var(--accent); }
+.empty-state h1 { font: 25px/1.25 Georgia, serif; font-weight: 400; margin: 14px 0; }
+.empty-state p { color: var(--muted); line-height: 1.5; }
+.primary-btn { background: var(--accent); color: #fffaf2; border: 0; border-radius: 12px; padding: 13px 19px; font-weight: 600; margin-top: 12px; }
+.hint { font-size: 12px; }
+.controls { display: flex; align-items: center; gap: 12px; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.nav-btn { border: 0; background: transparent; color: var(--ink); min-height: 44px; padding: 8px 6px; border-radius: 10px; font-size: 15px; white-space: nowrap; }
+.nav-btn:disabled { opacity: .3; cursor: default; }
+.progress-wrap { flex: 1; min-width: 70px; text-align: center; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.progress-track { height: 3px; background: var(--line); border-radius: 4px; margin-top: 7px; overflow: hidden; }
+#progressBar { height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+.panel { position: fixed; z-index: 5; inset: 0 0 0 auto; width: min(88vw, 390px); background: #fbf6ed; box-shadow: -12px 0 40px #0002; padding: 22px; overflow-y: auto; }
+.panel[hidden] { display: none; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; }
+.panel h2 { font: 24px Georgia, serif; font-weight: 400; }
+.close-btn { border: 0; background: transparent; font-size: 20px; padding: 8px; }
+.panel-note { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.full { width: 100%; }
+.recent-book { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 16px; font-size: 14px; }
+#settingsPanel label { display: flex; justify-content: space-between; margin: 24px 0 8px; font-size: 14px; }
+#settingsPanel input, #settingsPanel select { width: 100%; accent-color: var(--accent); }
+#settingsPanel select { padding: 10px; background: white; border: 1px solid var(--line); border-radius: 8px; }
+#toast { position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%); background: #302a22; color: white; padding: 10px 14px; border-radius: 10px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; text-align: center; }
+#toast.show { opacity: 1; }
+@media (min-width: 700px) { .reader { padding: 60px 70px; } .controls { justify-content: center; } .progress-wrap { max-width: 360px; } }
