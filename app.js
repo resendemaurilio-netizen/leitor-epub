@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 let paragraphs = [];
+let chapters = [];
 let currentIndex = 0;
 let currentBook = "";
 let touchStartX = null;
@@ -24,6 +25,45 @@ function resolvePath(base, relative) {
   }
   return out.join("/");
 }
+function getTocTitles(zip, manifest, opfDir) {
+  return (async () => {
+    const titles = new Map();
+    const navItem = [...manifest.values()].find(item => (item.properties || "").split(/\s+/).includes("nav"));
+    if (navItem) {
+      const navPath = resolvePath(opfDir, decodeURIComponent(navItem.href.split("#")[0]));
+      const navFile = zip.file(navPath);
+      if (navFile) {
+        const doc = new DOMParser().parseFromString(await navFile.async("text"), "text/html");
+        const links = [...doc.querySelectorAll("a[href]")];
+        for (const link of links) {
+          const href = link.getAttribute("href");
+          if (!href) continue;
+          const path = resolvePath(navPath.includes("/") ? navPath.slice(0, navPath.lastIndexOf("/") + 1) : "", decodeURIComponent(href.split("#")[0]));
+          const label = cleanText(link);
+          if (path && label && !titles.has(path)) titles.set(path, label);
+        }
+      }
+    }
+    if (!titles.size) {
+      const ncxItem = [...manifest.values()].find(item => /\.ncx(?:$|\?)/i.test(item.href || ""));
+      if (ncxItem) {
+        const ncxPath = resolvePath(opfDir, decodeURIComponent(ncxItem.href.split("#")[0]));
+        const ncxFile = zip.file(ncxPath);
+        if (ncxFile) {
+          const doc = new DOMParser().parseFromString(await ncxFile.async("text"), "application/xml");
+          for (const point of [...doc.getElementsByTagName("navPoint")]) {
+            const label = cleanText(point.getElementsByTagName("text")[0] || document.createElement("span"));
+            const src = point.getElementsByTagName("content")[0]?.getAttribute("src");
+            if (!src || !label) continue;
+            const path = resolvePath(ncxPath.includes("/") ? ncxPath.slice(0, ncxPath.lastIndexOf("/") + 1) : "", decodeURIComponent(src.split("#")[0]));
+            if (!titles.has(path)) titles.set(path, label);
+          }
+        }
+      }
+    }
+    return titles;
+  })();
+}
 async function importEpub(file) {
   if (!window.JSZip) throw new Error("Não foi possível carregar o leitor de arquivos EPUB. Verifique sua conexão e tente novamente.");
   const zip = await JSZip.loadAsync(file);
@@ -38,52 +78,105 @@ async function importEpub(file) {
   const opf = new DOMParser().parseFromString(await opfFile.async("text"), "application/xml");
   const opfDir = opfPath.includes("/") ? opfPath.slice(0, opfPath.lastIndexOf("/") + 1) : "";
   const manifest = new Map();
-  for (const item of Array.from(opf.getElementsByTagName("item"))) {
-    manifest.set(item.getAttribute("id"), item.getAttribute("href"));
+  for (const item of [...opf.getElementsByTagName("item")]) {
+    manifest.set(item.getAttribute("id"), {
+      href: item.getAttribute("href"),
+      properties: item.getAttribute("properties") || ""
+    });
   }
   const titleNode = opf.getElementsByTagName("dc:title")[0];
   currentBook = titleNode?.textContent?.trim() || file.name.replace(/\.epub$/i, "");
-  const spine = Array.from(opf.getElementsByTagName("itemref"));
+  const tocTitles = await getTocTitles(zip, manifest, opfDir);
+  const spine = [...opf.getElementsByTagName("itemref")];
   const found = [];
+  let chapterSequence = 0;
+
   for (const ref of spine) {
-    const href = manifest.get(ref.getAttribute("idref"));
-    if (!href) continue;
-    const path = resolvePath(opfDir, decodeURIComponent(href.split("#")[0]));
+    const item = manifest.get(ref.getAttribute("idref"));
+    if (!item?.href) continue;
+    const path = resolvePath(opfDir, decodeURIComponent(item.href.split("#")[0]));
     const entry = zip.file(path);
     if (!entry) continue;
     const doc = new DOMParser().parseFromString(await entry.async("text"), "text/html");
-    const chapterName = doc.querySelector("h1, h2, title")?.textContent?.trim() || "";
-    let nodes = Array.from(doc.querySelectorAll("p"));
-    if (!nodes.length) {
-      nodes = Array.from(doc.body?.children || []).filter(n => ["DIV","SECTION","BLOCKQUOTE"].includes(n.tagName));
-    }
-    for (const node of nodes) {
+    const tocTitle = tocTitles.get(path) || "";
+    const docTitle = cleanText(doc.querySelector("title") || document.createElement("span"));
+    const initialTitle = tocTitle || doc.querySelector("h1, h2, h3")?.textContent?.trim() || (docTitle && docTitle !== currentBook ? docTitle : "");
+    let activeTitle = initialTitle;
+    let activeChapterId = null;
+    const contentNodes = [...doc.querySelectorAll("h1, h2, h3, p, blockquote")].filter(
+      node => !(node.tagName === "BLOCKQUOTE" && node.querySelector("p"))
+    );
+
+    for (const node of contentNodes) {
+      if (/^H[1-3]$/.test(node.tagName)) {
+        const heading = cleanText(node);
+        if (heading) {
+          activeTitle = heading;
+          activeChapterId = null;
+        }
+        continue;
+      }
       const text = cleanText(node);
-      if (text) found.push({ text, chapter: chapterName });
+      if (!text) continue;
+      if (activeChapterId === null) {
+        chapterSequence += 1;
+        activeChapterId = `chapter-${chapterSequence}`;
+      }
+      found.push({ text, chapter: activeTitle || `Capítulo ${chapterSequence}`, chapterId: activeChapterId });
+    }
+
+    // Alguns EPUBs não usam tags de parágrafo convencionais.
+    if (!contentNodes.length) {
+      const fallbackNodes = [...(doc.body?.children || [])].filter(n => ["DIV", "SECTION"].includes(n.tagName));
+      for (const node of fallbackNodes) {
+        const text = cleanText(node);
+        if (!text) continue;
+        if (activeChapterId === null) {
+          chapterSequence += 1;
+          activeChapterId = `chapter-${chapterSequence}`;
+        }
+        found.push({ text, chapter: activeTitle || `Capítulo ${chapterSequence}`, chapterId: activeChapterId });
+      }
     }
   }
   if (!found.length) throw new Error("Não encontrei parágrafos neste EPUB. O formato pode usar uma estrutura não compatível com esta primeira versão.");
+
+  // Agrupa capítulos na ordem em que aparecem no livro.
+  const chapterMap = new Map();
+  found.forEach((item, index) => {
+    if (!chapterMap.has(item.chapterId)) {
+      chapterMap.set(item.chapterId, { id: item.chapterId, title: item.chapter, start: index, count: 0 });
+    }
+    chapterMap.get(item.chapterId).count += 1;
+  });
   paragraphs = found;
+  chapters = [...chapterMap.values()];
   currentIndex = 0;
   $("bookTitle").textContent = currentBook;
-  $("recentBook").textContent = currentBook + " — " + paragraphs.length + " parágrafos";
+  $("recentBook").textContent = `${currentBook} — ${chapters.length} capítulos`;
   $("emptyState").hidden = true;
   $("paragraph").hidden = false;
   render();
-  toast(`Livro importado: ${paragraphs.length} parágrafos.`);
+  toast(`Livro importado: ${chapters.length} capítulos.`);
+}
+function getCurrentChapter() {
+  return chapters.find(ch => currentIndex >= ch.start && currentIndex < ch.start + ch.count) || chapters[0];
 }
 function render() {
   if (!paragraphs.length) return;
   const item = paragraphs[currentIndex];
+  const chapter = getCurrentChapter();
+  const chapterIndex = chapters.indexOf(chapter);
+  const paragraphInChapter = currentIndex - chapter.start + 1;
   $("paragraph").textContent = item.text;
-  $("chapterTitle").textContent = item.chapter || "Leitura";
-  $("progressText").textContent = `${currentIndex + 1} / ${paragraphs.length}`;
+  $("chapterTitle").textContent = chapter.title || `Capítulo ${chapterIndex + 1}`;
+  $("progressText").textContent = `Capítulo ${chapterIndex + 1} de ${chapters.length} · parágrafo ${paragraphInChapter} de ${chapter.count}`;
   $("progressBar").style.width = `${((currentIndex + 1) / paragraphs.length) * 100}%`;
   $("prevBtn").disabled = currentIndex === 0;
   $("nextBtn").disabled = currentIndex === paragraphs.length - 1;
   $("reader").scrollTop = 0;
   $("paragraph").scrollTop = 0;
-  try { localStorage.setItem("epubReaderProgress", JSON.stringify({ name: currentBook, index: currentIndex })); } catch {}
+  try { localStorage.setItem("epubReaderProgress", JSON.stringify({ name: currentBook, index: currentIndex, chapter: chapterIndex + 1 })); } catch {}
 }
 function move(delta) {
   if (!paragraphs.length) return;
